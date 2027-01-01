@@ -329,6 +329,8 @@ Testa was developed collaboratively as a team project for the CENG413 Software Q
 
 The project brought together multiple areas of software engineering, including frontend and backend development, database integration, automated testing, system integration, and deployment. The repository represents the team's collaborative work; individual contributions should be described separately when presenting personal work or portfolio experience.
 
+Thanks to Beril Feray Akçay, Rana Karaca, Ali Tunahan Başer and Murat Sönmez for their hard work in the project.
+
 ## Further Documentation
 
 - `frontend/docs/EPIC_SPRINT_HIERARCHY.md` — planning hierarchy and date rules
@@ -336,7 +338,3 @@ The project brought together multiple areas of software engineering, including f
 - `frontend/docs/AI_INTEGRATION.md` — integration of a model with the project insights panel
 - `testa-runner/README.md` — runner API and behavior
 - `demo_app/README.md` — demo system under test
-
-## License
-
-No license has been specified yet. Add a `LICENSE` file if you want others to reuse the code.
