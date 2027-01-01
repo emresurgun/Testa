@@ -24,8 +24,8 @@ The platform combines a React and TypeScript frontend with a Spring Boot REST AP
                     └──────────┬───────────┘
                                │ HTTP / REST
                     ┌──────────▼───────────┐
-                    │     Spring Boot     │
-                    │      Backend        │
+                    │     Spring Boot      │
+                    │      Backend         │
                     └──────┬────────┬──────┘
                            │        │
                  ┌─────────▼───┐    │ Server-to-server API
@@ -269,7 +269,3 @@ Rebuild the affected image(s):
 ```bash
 docker compose up --build -d
 ```
-
-## License
-
-No license has been specified yet. Unless a license is added to this repository, the code is not granted an open-source license by default.
