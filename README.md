@@ -1,280 +1,342 @@
 # Testa
 
-**Testa** is a web-based test management platform for organizing software projects and managing the relationship between requirements, test scenarios, automated unit tests, and test execution results.
+Testa is a requirements-to-test traceability platform. It helps teams manage projects, epics, sprints, and requirements; connect requirements to test scenarios and automated unit tests; and execute those tests through an external runner. This makes it easier to understand which requirements are covered by which tests and whether those tests pass.
 
-The platform combines a React and TypeScript frontend with a Spring Boot REST API and PostgreSQL database. Automated tests are executed by a separately deployed Test Runner service, keeping test execution independent from the main application.
+> Developed collaboratively as a team project for the CENG413 Software Quality course at Istanbul Okan University.
 
-## Project Background
+## Table of Contents
 
-Testa was developed as a team project as part of the CENG413
-Software Quality course at Istanbul Okan University.
-
-The project was built collaboratively, with team members
-contributing to different parts of the system, including
-the frontend, backend, test automation, and deployment.
+- [Features](#features)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Repository Layout](#repository-layout)
+- [Quick Start](#quick-start-docker-compose)
+- [Configuration](#configuration)
+- [Connecting the Test Runner](#connecting-the-test-runner)
+- [Local Development](#local-development)
+- [API Overview](#api-overview)
+- [Data Reset](#data-reset)
+- [Team Project](#team-project)
+- [Further Documentation](#further-documentation)
+- [License](#license)
 
 ## Features
 
-- **Project management** — create and manage projects and their members.
-- **Planning and hierarchy** — organize work into Epics and Sprints with date ranges and sprint goals.
-- **Requirements management** — define requirements, priorities, descriptions, acceptance criteria, and planning assignments.
-- **Test scenarios** — connect scenarios to requirements and associate the relevant unit tests with each scenario.
-- **Unit test registry** — discover compiled JUnit tests published by the external Test Runner and register them in a project.
-- **Test execution** — run registered unit tests or complete test scenarios through the Test Runner and review execution results.
-- **Traceability** — follow the relationship between project planning items, requirements, scenarios, and tests.
-- **User and access management** — authenticate users, manage project membership, and control access to project data.
+- **Project management:** Create projects, manage members, and assign project-level roles such as Project Manager.
+- **Planning hierarchy:** Organize work using Projects, Epics, Sprints, and Requirements. A requirement belongs to one epic and can be planned into at most one sprint. The backend enforces date-related rules between epics and sprints.
+- **Requirements traceability:** View requirements together with their linked test scenarios and unit tests.
+- **Test scenarios and unit tests:** Connect test scenarios and JUnit tests to requirements through a stable `automationKey`.
+- **Test execution:** Trigger test runs from the UI, follow execution status, and inspect individual test results, including status, duration, and error summaries.
+- **User management:** Manage users, activation/deactivation, password changes, and a protected system account. User history is preserved when accounts are deactivated.
+- **Security:** Session-based authentication with Spring Security and CSRF protection.
 
 ## Architecture
 
 ```text
-                    ┌──────────────────────┐
-                    │   React + TypeScript │
-                    │       Frontend       │
-                    └──────────┬───────────┘
-                               │ HTTP / REST
-                    ┌──────────▼───────────┐
-                    │     Spring Boot      │
-                    │      Backend         │
-                    └──────┬────────┬──────┘
-                           │        │
-                 ┌─────────▼───┐    │ Server-to-server API
-                 │ PostgreSQL  │    │
-                 │  Database   │    ▼
-                 └─────────────┘  ┌─────────────────────┐
-                                  │    Test Runner      │
-                                  │  Maven + JUnit 5    │
-                                  │  Demo test project  │
-                                  └─────────────────────┘
+                       ┌────────────────────────────┐
+ Browser ───────────►  │  Frontend (React + Nginx)  │
+                       │  serves SPA, proxies /api  │
+                       └─────────────┬──────────────┘
+                                     │ /api/v1
+                       ┌─────────────▼──────────────┐        ┌──────────────────┐
+                       │  Backend (Spring Boot)     │───────►│  PostgreSQL 16   │
+                       │  REST API, auth, domain    │        └──────────────────┘
+                       └─────────────┬──────────────┘
+                                     │ Bearer token (server-to-server)
+                       ┌─────────────▼──────────────┐        ┌──────────────────┐
+                       │  Testa Runner (Spring Boot)│───────►│  Demo Orders API │
+                       │  discovers + runs JUnit    │ builds │  (system under   │
+                       └────────────────────────────┘ & runs │  test)           │
+                                                             └──────────────────┘
 ```
 
-The browser communicates with the Testa backend. The backend communicates with PostgreSQL and, when configured, the external Test Runner. The browser does not call the Test Runner directly.
+The browser does not communicate directly with the Testa Runner. Test execution requests are sent from the Testa backend to the runner using an API token. The runner discovers and executes JUnit tests in the configured target project and returns execution results to the backend.
 
-The Test Runner is a separate service and is not started by the main Testa Docker Compose configuration. It is responsible for discovering, compiling, and executing the JUnit tests in its configured demo project.
+## Tech Stack
 
-## Technology Stack
-
-| Layer | Technologies |
+| Layer | Technology |
 |---|---|
-| Frontend | React 18, TypeScript, Vite, React Router, Tailwind CSS, Lucide React |
-| Backend | Java 21, Spring Boot 4, Spring MVC, Spring Data JPA, Spring Security, Bean Validation |
+| Backend | Java 21, Spring Boot 4.2, Spring Web MVC, Spring Data JPA, Spring Security, Bean Validation |
 | Database | PostgreSQL 16 |
-| Automated testing | JUnit 5, Maven, external Test Runner service |
-| Containerization | Docker, Docker Compose |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, React Router |
+| Runner | Java 21, Spring Boot, Maven, JUnit |
+| Demo application | Java 21, Spring Boot, H2, JUnit, AssertJ, Mockito, MockMvc |
+| Infrastructure | Docker, Docker Compose, Nginx |
 
-## Repository Structure
+## Repository Layout
 
 ```text
-.
-├── backend/             # Spring Boot REST API and business logic
-├── frontend/            # React + TypeScript application
-├── testa-runner/        # Test Runner service source
-├── demo_app/            # Demo application used for automated test execution
-├── Dockerfile           # Combined frontend/backend production image
-├── docker-compose.yml   # Local application and PostgreSQL services
-├── .env.example         # Example environment configuration
-└── README.md
+Testa/
+├── backend/          Spring Boot API (auth, projects, epics, sprints, requirements, tests, runs)
+├── frontend/         React SPA, Nginx configuration, and API contract documentation
+├── testa-runner/     Independent service that discovers and executes JUnit tests
+├── demo_app/         Sample order-management API used as the system under test
+├── docker-compose.yml
+├── Dockerfile        Single-image build (frontend bundled into the Spring Boot jar)
+└── .env.example
 ```
 
-## Prerequisites
+## Quick Start (Docker Compose)
 
-For the Docker-based setup:
+### Requirements
 
 - Git
-- Docker Engine or Docker Desktop
-- Docker Compose v2
-- An external Test Runner endpoint and API token if you want to use unit-test discovery and execution
+- Docker Desktop, or Docker Engine with the Docker Compose plugin
 
-For development without Docker:
+Make sure Docker is running and available:
 
-- Java 21
-- Node.js 22 or later
-- npm
-- PostgreSQL 16
-
-## Getting Started with Docker Compose
+```sh
+docker info
+```
 
 ### 1. Clone the repository
 
-```bash
-git clone <YOUR_REPOSITORY_URL>
+```sh
+git clone https://github.com/emresurgun/Testa.git
 cd Testa
+cp .env.example .env
 ```
 
 ### 2. Configure environment variables
 
-Create a local `.env` file from the example:
+Open `.env` and configure the required values, including `TESTER_BASE_URL` and `TESTER_API_TOKEN`. Docker Compose requires both values to be non-empty.
 
-```bash
-cp .env.example .env
-```
-
-Edit `.env` and configure the database credentials, initial system account, and Test Runner connection:
-
-```dotenv
-POSTGRES_DB=testa
-POSTGRES_USER=testa
-POSTGRES_PASSWORD=change-this-local-database-password
-
-SYSTEM_ACCOUNT_NAME=Testa System Account
-SYSTEM_ACCOUNT_EMAIL=admin@testa.local
-SYSTEM_ACCOUNT_PASSWORD=change-this-initial-password
-
-TESTER_BASE_URL=http://localhost:8081
-TESTER_API_TOKEN=replace-with-your-runner-token
-```
-
-`TESTER_BASE_URL` must be reachable from the backend container, not just from the host browser. If the Test Runner runs on another machine, use its reachable address instead of `localhost`. The token must match the token configured on the Test Runner.
-
-> Keep `.env` private. Never commit database passwords, system-account credentials, or Test Runner tokens to Git.
+If you have not configured a runner yet, you can use placeholder values such as `http://localhost:8081` and a local test token. The main application can still be used, but test discovery and execution will not work until a reachable runner is configured.
 
 ### 3. Build and start the application
 
-```bash
-docker compose up --build -d
+```sh
+docker compose up --build
 ```
 
-Check the service status:
+Docker Compose starts the services in dependency order: PostgreSQL, backend, and frontend. The backend waits for the database, and the frontend waits for the backend health check.
 
-```bash
-docker compose ps
-```
-
-Follow logs:
-
-```bash
-docker compose logs -f
-```
-
-The frontend is exposed on port `80` by the supplied Compose configuration. Open:
+Open the application at:
 
 ```text
 http://localhost
 ```
 
-The backend runs internally on port `8080`. The frontend's web server proxies API requests to the backend.
+Nginx listens on port 80 and forwards `/api` requests to the backend, keeping the browser on a single origin.
 
-### 4. First login
+### First login
 
-On the first startup with an empty database, Testa initializes the system account using `SYSTEM_ACCOUNT_EMAIL` and `SYSTEM_ACCOUNT_PASSWORD` from `.env`.
+On the first start with an empty database, the application creates a protected system account.
 
-Sign in with those configured credentials and change the initial password if appropriate. The initializer creates the account only when it does not already exist; changing the environment variable later does not overwrite an existing account's password.
+| Field | Default |
+|---|---|
+| Email | `admin@testa.local` |
+| Password | `TestaLocal2026!` |
+
+Change the password after signing in. For anything other than a local setup, configure your own credentials in `.env` before the first start. The account is created only if it does not already exist; changing `SYSTEM_ACCOUNT_PASSWORD` later does not reset an existing password.
+
+## Configuration
+
+Application configuration is provided through environment variables in the root `.env` file. The file is git-ignored and must not be committed.
+
+| Variable | Description | Default |
+|---|---|---|
+| `POSTGRES_DB` | Database name | `testa` |
+| `POSTGRES_USER` | Database user | `testa` |
+| `POSTGRES_PASSWORD` | Database password (required) | None |
+| `SYSTEM_ACCOUNT_NAME` | Display name of the system account | `Testa System Account` |
+| `SYSTEM_ACCOUNT_EMAIL` | System account email (required) | None |
+| `SYSTEM_ACCOUNT_PASSWORD` | System account password (required) | None |
+| `TESTER_BASE_URL` | Base URL of the Testa Runner (required by Compose) | None |
+| `TESTER_API_TOKEN` | Shared token for backend-to-runner requests (required by Compose) | None |
+| `SESSION_COOKIE_SECURE` | Set to `true` when served over HTTPS | `false` |
+
+## Connecting the Test Runner
+
+The Testa Runner is a separate service and is intentionally not included in the main Docker Compose setup. It needs a target Java/Maven project containing the tests to discover and execute. The repository includes `demo_app/` as an example system under test.
+
+### 1. Start the runner
+
+Java 21 is required.
+
+**Linux / macOS**
+
+```sh
+cd testa-runner
+
+export TESTA_DEMO_PATH="../demo_app"
+export TESTER_API_TOKEN="local-test-token"
+
+sh ./mvnw spring-boot:run
+```
+
+**Windows PowerShell**
+
+```powershell
+cd testa-runner
+
+$env:TESTA_DEMO_PATH = "..\demo_app"
+$env:TESTER_API_TOKEN = "local-test-token"
+
+.\mvnw.cmd spring-boot:run
+```
+
+The runner listens on `http://localhost:8081` by default.
+
+| Runner variable | Description | Default |
+|---|---|---|
+| `TESTER_PORT` | Server port | `8081` |
+| `TESTER_BIND_ADDRESS` | Bind address | `127.0.0.1` |
+| `TESTA_DEMO_PATH` | Path to the target Java project | `../testa-demo-orders` |
+| `TESTER_DATA_PATH` | Location for execution data | `./runner-data` |
+| `TESTER_API_TOKEN` | API token used to authenticate requests | Not set |
+
+### 2. Configure the backend connection
+
+Set the runner URL and the same API token in the root `.env` file:
+
+```env
+TESTER_BASE_URL=http://host.docker.internal:8081
+TESTER_API_TOKEN=local-test-token
+```
+
+Because the backend runs inside a container, `localhost` refers to the backend container itself, not the host machine. `host.docker.internal` works on Docker Desktop. On Linux, you may need an `extra_hosts` entry.
+
+If the runner must be reached from another container, configure `TESTER_BIND_ADDRESS=0.0.0.0` and restrict network access appropriately. Avoid exposing the runner publicly.
+
+### 3. Recreate the backend
+
+```sh
+docker compose up -d --force-recreate backend
+```
+
+The runner exposes the following authenticated endpoints:
+
+- `GET /api/v1/catalog`
+- `POST /api/v1/executions`
+- `GET /api/v1/executions/{executionId}`
+
+Requests use the `Authorization: Bearer <token>` header. The runner processes one execution at a time and supports a queue of up to ten. See `testa-runner/README.md` for more details.
 
 ## Local Development
 
-### Backend
+### Frontend with hot reload
 
-Make sure PostgreSQL is running and create a database matching your local configuration. Then configure the backend environment variables, for example:
+You can keep PostgreSQL and the backend running in Docker while running the Vite development server locally.
 
-```bash
-cd backend
-./mvnw spring-boot:run
-```
-
-The backend listens on port `8080` by default.
-
-To run backend tests:
-
-```bash
-./mvnw test
-```
-
-### Frontend
-
-In a separate terminal, start the frontend development server:
-
-```bash
+```sh
+docker compose up --build postgres backend
 cd frontend
 npm install
 npm run dev
 ```
 
-Open the Vite development URL shown in the terminal (normally `http://localhost:5173`). The Vite configuration proxies API requests to the local backend.
+Open:
 
-Useful frontend commands:
-
-```bash
-npm run typecheck
-npm run build
+```text
+http://localhost:5173
 ```
 
-## Test Runner Integration
+Vite proxies `/api` requests to `http://localhost:8080`. If the backend port is not published by Docker Compose, add the following port mapping to the backend service:
 
-Testa integrates with a separately deployed Test Runner through the backend. Configure these environment variables for the backend:
+```yaml
+ports:
+  - "8080:8080"
+```
 
-| Variable | Description |
+Run the frontend type check with:
+
+```sh
+npm run typecheck
+```
+
+### Backend without Docker
+
+You need Java 21 and a running PostgreSQL instance.
+
+```sh
+cd backend
+
+export DB_URL=jdbc:postgresql://localhost:5432/testa
+export DB_USERNAME=testa
+export DB_PASSWORD=your-password
+export SYSTEM_ACCOUNT_EMAIL=admin@testa.local
+export SYSTEM_ACCOUNT_PASSWORD=your-password
+
+./mvnw spring-boot:run
+```
+
+### Demo application
+
+`demo_app/` is a sample order-management REST API covering products and order lifecycle operations such as payment, shipping, and cancellation. Its JUnit tests use an `automationKey` (for example, `DEMO-ORD-001`) and are mapped through:
+
+```text
+src/test/resources/testa/test-catalog.json
+```
+
+Run all demo application tests:
+
+```sh
+cd demo_app
+./mvnw test
+```
+
+Run tests associated with a single automation key:
+
+```sh
+./mvnw test -Dgroups=DEMO-ORD-001
+```
+
+See `demo_app/README.md` for the test catalog and result contract.
+
+## API Overview
+
+Base path: `/api/v1`.
+
+Authentication is session-based and uses a CSRF token. Retrieve the token with `GET /api/v1/auth/csrf`.
+
+| Area | Endpoints |
 |---|---|
-| `TESTER_BASE_URL` | Base URL of the Test Runner API, such as `http://runner-host:8081` |
-| `TESTER_API_TOKEN` | Bearer token used for backend-to-runner authentication |
+| Authentication | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `PUT /auth/password` |
+| Projects | `POST /projects`, `PUT/DELETE /projects/{id}`, `GET /projects/{id}/model`, `GET /me/projects` |
+| Members | `/projects/{projectId}/members` |
+| Epics | `GET/POST /projects/{id}/epics`, `PUT/DELETE /epics/{id}` |
+| Sprints | `GET/POST /projects/{id}/sprints`, `PUT/DELETE /sprints/{id}` |
+| Requirements | `GET/POST /projects/{id}/requirements`, `PUT/DELETE /requirements/{id}` |
+| Test scenarios | `GET/POST /projects/{id}/test-scenarios`, `PUT/DELETE /test-scenarios/{id}` |
+| Unit tests | `GET/POST /projects/{id}/unit-tests`, `GET/PUT/DELETE /unit-tests/{id}` |
+| Test runs | `GET/POST /projects/{id}/test-runs`, `GET /test-runs/{id}` |
+| Tester | `/projects/{projectId}/tester/catalog` |
+| Users (admin) | `/admin/users`, `/users` |
+| Health | `GET /healthz`, `GET /readyz` |
 
-The integration supports retrieving the available compiled tests and requesting test execution. The Test Runner operates on its configured demo project and uses Maven/JUnit to execute tests. Testa stores project-level test registrations, scenarios, and execution information.
+## Data Reset
 
-If the Test Runner is unavailable or not configured, project planning and requirement management can still be used, but test discovery and execution require the external service.
+PostgreSQL data is stored in the named Docker volume `testa-postgres-data` and persists across container restarts.
 
-## Data Persistence
+Stop the services without deleting the database volume:
 
-PostgreSQL data is stored in the named Docker volume `testa-postgres-data`. Restarting or recreating containers does not remove this volume.
-
-Stop the application while preserving the database:
-
-```bash
+```sh
 docker compose down
 ```
 
-Start it again:
+Stop the services and delete all persisted database data, including the system account:
 
-```bash
-docker compose up -d
-```
-
-**Warning:** The following command removes the Compose volumes, including the PostgreSQL database and all stored Testa data:
-
-```bash
+```sh
 docker compose down --volumes
 ```
 
-Use it only when you intentionally want to reset the local environment.
+**Warning:** The second command permanently removes the data stored in the Compose-managed database volume.
 
-## Security Notes
+## Team Project
 
-- Do not commit `.env` or real credentials.
-- Use a strong, unique password for the system account and database.
-- Keep `TESTER_API_TOKEN` on the backend side; it must not be exposed in frontend configuration.
-- In production, serve the application over HTTPS and configure secure session cookies (`SESSION_COOKIE_SECURE=true`).
-- Restrict access to the PostgreSQL database and Test Runner ports to trusted services.
+Testa was developed collaboratively as a team project for the CENG413 Software Quality course at Istanbul Okan University.
 
-## Troubleshooting
+The project brought together multiple areas of software engineering, including frontend and backend development, database integration, automated testing, system integration, and deployment. The repository represents the team's collaborative work; individual contributions should be described separately when presenting personal work or portfolio experience.
 
-**Docker cannot connect to the daemon**
+## Further Documentation
 
-Start Docker Desktop or the Docker Engine and verify it with:
+- `frontend/docs/EPIC_SPRINT_HIERARCHY.md` — planning hierarchy and date rules
+- `frontend/docs/USER_MANAGEMENT.md` — user management contract
+- `frontend/docs/AI_INTEGRATION.md` — integration of a model with the project insights panel
+- `testa-runner/README.md` — runner API and behavior
+- `demo_app/README.md` — demo system under test
 
-```bash
-docker info
-```
+## License
 
-**Backend cannot connect to PostgreSQL**
-
-Check the database container and backend logs:
-
-```bash
-docker compose ps
-docker compose logs backend postgres
-```
-
-Confirm that the database name, username, and password in `.env` match the Compose configuration.
-
-**Test Runner is unavailable**
-
-Check that `TESTER_BASE_URL` is reachable from the backend container and that `TESTER_API_TOKEN` matches the Runner configuration. Then inspect backend logs:
-
-```bash
-docker compose logs -f backend
-```
-
-**Changes are not reflected in the Docker deployment**
-
-Rebuild the affected image(s):
-
-```bash
-docker compose up --build -d
-```
+No license has been specified yet. Add a `LICENSE` file if you want others to reuse the code.
