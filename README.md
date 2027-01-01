@@ -4,6 +4,15 @@
 
 The platform combines a React and TypeScript frontend with a Spring Boot REST API and PostgreSQL database. Automated tests are executed by a separately deployed Test Runner service, keeping test execution independent from the main application.
 
+## Project Background
+
+Testa was developed as a team project as part of the CENG413
+Software Quality course at Istanbul Okan University.
+
+The project was built collaboratively, with team members
+contributing to different parts of the system, including
+the frontend, backend, test automation, and deployment.
+
 ## Features
 
 - **Project management** — create and manage projects and their members.
