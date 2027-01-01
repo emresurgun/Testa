@@ -338,3 +338,23 @@ Thanks to Beril Feray Akçay, Rana Karaca, Ali Tunahan Başer and Murat Sönmez 
 - `frontend/docs/AI_INTEGRATION.md` — integration of a model with the project insights panel
 - `testa-runner/README.md` — runner API and behavior
 - `demo_app/README.md` — demo system under test
+
+## Screenshots 
+<img width="2672" height="1522" alt="Overview" src="https://github.com/user-attachments/assets/44aae316-f6e6-4067-9fba-dcbc79b89d1f" />
+<img width="2672" height="1522" alt="Trace-Tree" src="https://github.com/user-attachments/assets/8d5e3d9c-afd7-4620-b6e7-58619ca521b9" />
+<img width="2672" height="1522" alt="Epics" src="https://github.com/user-attachments/assets/e909c9af-b056-4ec1-a681-8316d47c5682" />
+<img width="2672" height="1522" alt="Sprints" src="https://github.com/user-attachments/assets/d56f3fa0-cbb2-4dd3-ad8a-12949437e5f9" />
+<img width="2672" height="1522" alt="Requirements " src="https://github.com/user-attachments/assets/7c325257-9cd6-4a41-8065-9ea134242923" />
+<img width="2672" height="1522" alt="Test Scenarios " src="https://github.com/user-attachments/assets/bfdc217c-2984-44f3-84d8-23c9ba4966d1" />
+<img width="2672" height="1522" alt="Unit Tests" src="https://github.com/user-attachments/assets/d00215f5-95d8-4d9b-bec9-9e415fa2ca6b" />
+<img width="2672" height="1522" alt="Test Runs" src="https://github.com/user-attachments/assets/9703b56c-10f3-42a0-ad75-01b5f8ae7147" />
+
+
+
+
+
+
+
+
+
+
